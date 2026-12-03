@@ -150,7 +150,21 @@ RUN ./configure \
     && make install
 
 # =============================================================================
-# Stage 3: Final runtime image
+# Stage 3: Pack the bundled browser extension (on-screen keyboard collapsed)
+# =============================================================================
+FROM ubuntu:22.04 AS ext-builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends zip \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY extension/tastatur /build/tastatur
+WORKDIR /build/tastatur
+RUN zip -X -r /build/guacamole-stable-tastatur.jar .
+
+# =============================================================================
+# Stage 4: Final runtime image
 # =============================================================================
 FROM ubuntu:22.04
 
@@ -281,6 +295,10 @@ RUN curl -fsSL "https://archive.apache.org/dist/guacamole/${GUACAMOLE_VERSION}/b
     && tar -xzf /tmp/header.tar.gz -C /tmp/header --strip-components=1 \
     && cp /tmp/header/guacamole-auth-header-*.jar /opt/guacamole-bundled/ \
     && rm -rf /tmp/header /tmp/header.tar.gz
+
+# On-screen keyboard extension - bundled but only activated when
+# bildschirmtastatur_eingeklappt=true
+COPY --from=ext-builder /build/guacamole-stable-tastatur.jar /opt/guacamole-bundled/
 
 # Tomcat only listens on localhost:8081; nginx (8080 direct, 8099 ingress) fronts it
 RUN grep -q '<Connector port="8080"' ${CATALINA_HOME}/conf/server.xml \

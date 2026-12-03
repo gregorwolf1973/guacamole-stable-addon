@@ -9,11 +9,13 @@ if [ -f "${CONFIG_PATH}" ]; then
     GUACADMIN_PASSWORD=$(jq -r '.guacadmin_password // "guacadmin"' ${CONFIG_PATH})
     TOTP_ENABLED=$(jq -r '.totp_enabled // "false"' ${CONFIG_PATH})
     INGRESS_AUTO=$(jq -r 'if .ingress_ohne_anmeldung == false then "false" else "true" end' ${CONFIG_PATH})
+    OSK_COLLAPSED=$(jq -r 'if .bildschirmtastatur_eingeklappt == false then "false" else "true" end' ${CONFIG_PATH})
 else
     LOG_LEVEL="info"
     GUACADMIN_PASSWORD="guacadmin"
     TOTP_ENABLED="false"
     INGRESS_AUTO="true"
+    OSK_COLLAPSED="true"
 fi
 
 echo "============================================================"
@@ -22,6 +24,7 @@ echo "============================================================"
 echo "  Log level: ${LOG_LEVEL}"
 echo "  TOTP (2FA): ${TOTP_ENABLED}"
 echo "  Ingress ohne Anmeldung: ${INGRESS_AUTO}"
+echo "  Bildschirmtastatur eingeklappt: ${OSK_COLLAPSED}"
 echo "  Architecture: $(uname -m)"
 echo "============================================================"
 
@@ -149,6 +152,24 @@ else
         rm -f "${HEADER_JAR_ACTIVE}"
     fi
     echo "proxy_set_header ${INGRESS_HEADER} \"\";" > /etc/guacamole-nginx/ingress-auth.conf
+fi
+
+# -----------------------------------------------------------------------------
+# 4c. On-screen keyboard extension (keyboard on by default, starts collapsed)
+# -----------------------------------------------------------------------------
+OSK_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-stable-tastatur.jar"
+OSK_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-stable-tastatur.jar"
+
+if [ "${OSK_COLLAPSED}" = "true" ]; then
+    if [ -f "${OSK_JAR_BUNDLED}" ]; then
+        echo "[config] Activating on-screen keyboard extension..."
+        cp "${OSK_JAR_BUNDLED}" "${OSK_JAR_ACTIVE}"
+    fi
+else
+    if [ -f "${OSK_JAR_ACTIVE}" ]; then
+        echo "[config] Deactivating on-screen keyboard extension..."
+        rm -f "${OSK_JAR_ACTIVE}"
+    fi
 fi
 
 # -----------------------------------------------------------------------------

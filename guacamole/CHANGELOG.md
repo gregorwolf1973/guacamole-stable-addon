@@ -90,3 +90,14 @@
 - Mit `totp_enabled: true` kann Guacamole auch beim Ingress-Zugang noch nach
   dem Code fragen; das ist unkritisch.
 - Wer `ingress_ohne_anmeldung` nicht will, setzt die Option auf `false`.
+
+## 1.2.0 - 2026-12-03
+
+### Added
+- Neue Option `bildschirmtastatur_eingeklappt` (Vorgabe `true`): Die
+  Bildschirmtastatur ist in jedem Browser beim ersten Öffnen eingeschaltet,
+  startet aber eingeklappt. Ein runder Knopf rechts unten klappt sie auf und
+  zu (praktisch auf Handy und Tablet). Eine eigene Wahl der Eingabemethode im
+  Menü oder in den Einstellungen bleibt erhalten.
+- Technik: kleine Guacamole-Erweiterung (`guacamole-stable-tastatur.jar`,
+  nur JS/CSS), nur aktiv bei `true`.

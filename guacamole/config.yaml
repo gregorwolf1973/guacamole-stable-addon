@@ -1,5 +1,5 @@
 name: Guacamole Stable
-version: "1.1.0"
+version: "1.2.0"
 slug: guacamole_stable
 description: Apache Guacamole 1.5.5 mit FreeRDP 2.11 - HTML5 Remote Desktop Gateway (RDP/VNC/SSH)
 url: https://github.com/gregorwolf1973/guacamole-stable-addon
@@ -26,9 +26,11 @@ options:
   guacadmin_password: guacadmin
   totp_enabled: false
   ingress_ohne_anmeldung: true
+  bildschirmtastatur_eingeklappt: true
 schema:
   log_level: list(trace|debug|info|warning|error)
   guacadmin_password: str
   totp_enabled: bool
   ingress_ohne_anmeldung: bool
+  bildschirmtastatur_eingeklappt: bool
 image: ghcr.io/gregorwolf1973/guacamole-stable-{arch}

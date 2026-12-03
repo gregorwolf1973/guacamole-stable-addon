@@ -1,0 +1,47 @@
+/* Bildschirmtastatur einklappbar (Guacamole Stable Add-on) */
+
+.client-view .client-bottom {
+    position: relative;
+}
+
+/* Eingeklappt: nur die Hoehe faellt weg, die Breite bleibt, damit die
+   Tastatur beim Aufklappen nicht neu skaliert werden muss. */
+.client-view .keyboard-container.guac-stable-osk-collapsed {
+    max-height: 0;
+    overflow: hidden;
+    border-top: none;
+}
+
+.client-view .client-bottom #guac-stable-osk-toggle {
+    position: absolute;
+    right: 0.5em;
+    bottom: 100%;
+    margin: 0 0 0.5em 0;
+    z-index: 20;
+    width: 3em;
+    height: 3em;
+    min-width: 0;
+    padding: 0.6em;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    text-shadow: none;
+    color: #fff;
+    opacity: 0.75;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.client-view .client-bottom #guac-stable-osk-toggle:hover,
+.client-view .client-bottom #guac-stable-osk-toggle[aria-expanded="true"] {
+    opacity: 1;
+    background: rgba(49, 97, 169, 0.85);
+}
+
+.client-view .client-bottom #guac-stable-osk-toggle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
