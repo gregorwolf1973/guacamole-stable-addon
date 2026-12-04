@@ -1,0 +1,7 @@
+{
+    "guacamoleVersion" : "1.5.5",
+    "name"             : "Tastatur eingeklappt (tablet)",
+    "namespace"        : "guac-stable-osk",
+    "js"               : [ "modus.js", "tastatur.js" ],
+    "css"              : [ "tastatur.css" ]
+}

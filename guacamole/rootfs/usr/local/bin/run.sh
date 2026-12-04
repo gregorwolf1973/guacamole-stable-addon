@@ -10,12 +10,14 @@ if [ -f "${CONFIG_PATH}" ]; then
     TOTP_ENABLED=$(jq -r '.totp_enabled // "false"' ${CONFIG_PATH})
     INGRESS_AUTO=$(jq -r 'if .ingress_ohne_anmeldung == false then "false" else "true" end' ${CONFIG_PATH})
     OSK_COLLAPSED=$(jq -r 'if .bildschirmtastatur_eingeklappt == false then "false" else "true" end' ${CONFIG_PATH})
+    KBD_MODE=$(jq -r 'if .tastatur_art == "guacamole" then "guacamole" else "tablet" end' ${CONFIG_PATH})
 else
     LOG_LEVEL="info"
     GUACADMIN_PASSWORD="guacadmin"
     TOTP_ENABLED="false"
     INGRESS_AUTO="true"
     OSK_COLLAPSED="true"
+    KBD_MODE="tablet"
 fi
 
 echo "============================================================"
@@ -24,7 +26,7 @@ echo "============================================================"
 echo "  Log level: ${LOG_LEVEL}"
 echo "  TOTP (2FA): ${TOTP_ENABLED}"
 echo "  Ingress ohne Anmeldung: ${INGRESS_AUTO}"
-echo "  Bildschirmtastatur eingeklappt: ${OSK_COLLAPSED}"
+echo "  Tastatur eingeklappt: ${OSK_COLLAPSED} (Art: ${KBD_MODE})"
 echo "  Architecture: $(uname -m)"
 echo "============================================================"
 
@@ -155,21 +157,18 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 4c. On-screen keyboard extension (keyboard on by default, starts collapsed)
+# 4c. Keyboard extension (keyboard on by default, starts collapsed)
+#     tablet = device keyboard via text input, guacamole = on-screen keyboard
 # -----------------------------------------------------------------------------
-OSK_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-stable-tastatur.jar"
-OSK_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-stable-tastatur.jar"
-
+rm -f /etc/guacamole/extensions/guacamole-stable-tastatur*.jar
 if [ "${OSK_COLLAPSED}" = "true" ]; then
-    if [ -f "${OSK_JAR_BUNDLED}" ]; then
-        echo "[config] Activating on-screen keyboard extension..."
-        cp "${OSK_JAR_BUNDLED}" "${OSK_JAR_ACTIVE}"
+    KBD_JAR="/opt/guacamole-bundled/guacamole-stable-tastatur-${KBD_MODE}.jar"
+    if [ -f "${KBD_JAR}" ]; then
+        echo "[config] Activating keyboard extension (${KBD_MODE})..."
+        cp "${KBD_JAR}" /etc/guacamole/extensions/
     fi
 else
-    if [ -f "${OSK_JAR_ACTIVE}" ]; then
-        echo "[config] Deactivating on-screen keyboard extension..."
-        rm -f "${OSK_JAR_ACTIVE}"
-    fi
+    echo "[config] Keyboard extension disabled"
 fi
 
 # -----------------------------------------------------------------------------

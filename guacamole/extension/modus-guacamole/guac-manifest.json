@@ -1,7 +1,7 @@
 {
     "guacamoleVersion" : "1.5.5",
-    "name"             : "Bildschirmtastatur eingeklappt",
+    "name"             : "Tastatur eingeklappt (guacamole)",
     "namespace"        : "guac-stable-osk",
-    "js"               : [ "tastatur.js" ],
+    "js"               : [ "modus.js", "tastatur.js" ],
     "css"              : [ "tastatur.css" ]
 }

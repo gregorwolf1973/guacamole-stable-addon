@@ -34,7 +34,8 @@ log_level: info           # trace, debug, info, warning, error
 guacadmin_password: ...   # nur beim ersten Start angewendet
 totp_enabled: false       # Zwei-Faktor-Authentifizierung (TOTP) aktivieren
 ingress_ohne_anmeldung: true  # Seitenleiste meldet automatisch als guacadmin an
-bildschirmtastatur_eingeklappt: true  # Bildschirmtastatur an, startet eingeklappt
+bildschirmtastatur_eingeklappt: true  # Tastatur an, startet eingeklappt
+tastatur_art: tablet  # tablet = Geräte-Tastatur, guacamole = Guacamole-Bildschirmtastatur
 ```
 
 Das `guacadmin_password` wird nur bei der **Erstinitialisierung** angewendet (DB-Erstellung). Danach kannst du es über die Web-UI ändern.
@@ -47,9 +48,14 @@ Vorgabe `true`: Wer Guacamole über die HA-Seitenleiste (Ingress) öffnet, ist a
 
 **Risiko:** Jeder, der in Home Assistant Zugriff auf die Seitenleiste hat (Administratoren; Nicht-Admins nur, wenn das Panel für sie freigegeben ist), kommt per Klick auf **alle** Verbindungen von `guacadmin`. Wer das nicht möchte, setzt die Option auf `false`. Ist zusätzlich `totp_enabled` an, fragt Guacamole unter Umständen auch bei Ingress nach dem Code.
 
-### Bildschirmtastatur (`bildschirmtastatur_eingeklappt`)
+### Tastatur (`bildschirmtastatur_eingeklappt`, `tastatur_art`)
 
-Vorgabe `true`, gedacht für Handy und Tablet: In jedem Browser ist die Bildschirmtastatur von Guacamole beim ersten Öffnen eingeschaltet, startet aber **eingeklappt**. Ein runder Tastatur-Knopf rechts unten klappt sie auf und zu. Wer im Guacamole-Menü (Strg+Alt+Shift bzw. am Handy vom linken Rand wischen) oder unter *Einstellungen → Standard-Eingabemethode* etwas anderes wählt, behält diese Wahl. Die Einstellung gilt je Browser und Adresse (Seitenleiste, LAN und Reverse-Proxy getrennt). Mit `false` wird die kleine Erweiterung abgeschaltet; bereits gesetzte Browser-Einstellungen bleiben dann, wie sie sind.
+Gedacht für Handy und Tablet: Beim ersten Öffnen ist in jedem Browser eine Tastatur eingeschaltet, sie startet aber **eingeklappt**. Ein runder Tastatur-Knopf rechts unten klappt sie auf und zu.
+
+- `tastatur_art: tablet` (Vorgabe): Guacamoles *Texteingabe*. Der Knopf blendet die Leiste mit Strg, Alt, Esc und Tab ein und öffnet die normale Tastatur des Geräts. Ein zweites Tippen schließt beides. Wurde die Gerätetastatur anders geschlossen (z. B. mit der Zurück-Taste), öffnet der Knopf sie wieder.
+- `tastatur_art: guacamole`: Guacamoles eigene Bildschirmtastatur mit allen Sondertasten.
+
+Wer im Guacamole-Menü (Strg+Alt+Shift bzw. am Handy vom linken Rand wischen) oder unter *Einstellungen → Standard-Eingabemethode* etwas anderes wählt, behält diese Wahl, bis sich `tastatur_art` ändert. Die Einstellung gilt je Browser und Adresse (Seitenleiste, LAN und Reverse-Proxy getrennt). Mit `bildschirmtastatur_eingeklappt: false` wird die kleine Erweiterung abgeschaltet; bereits gesetzte Browser-Einstellungen bleiben dann, wie sie sind.
 
 ## Verbindung zu Linux/xrdp einrichten
 

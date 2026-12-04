@@ -101,3 +101,13 @@
   Menü oder in den Einstellungen bleibt erhalten.
 - Technik: kleine Guacamole-Erweiterung (`guacamole-stable-tastatur.jar`,
   nur JS/CSS), nur aktiv bei `true`.
+
+## 1.3.0 - 2026-12-04
+
+### Changed
+- Neue Option `tastatur_art` (Vorgabe `tablet`): Statt der
+  Guacamole-Bildschirmtastatur öffnet der runde Knopf jetzt die normale
+  Tastatur des Tablets/Handys (Guacamole-Texteingabe mit Leiste für Strg,
+  Alt, Esc, Tab). Mit `guacamole` gibt es wieder die Bildschirmtastatur.
+- Browser, die mit 1.2.0 auf die Bildschirmtastatur gestellt wurden, wechseln
+  einmalig auf die neue Vorgabe.

@@ -1,15 +1,22 @@
-/* Bildschirmtastatur einklappbar (Guacamole Stable Add-on) */
+/* Tastatur einklappbar (Guacamole Stable Add-on) */
 
 .client-view .client-bottom {
     position: relative;
 }
 
-/* Eingeklappt: nur die Hoehe faellt weg, die Breite bleibt, damit die
-   Tastatur beim Aufklappen nicht neu skaliert werden muss. */
-.client-view .keyboard-container.guac-stable-osk-collapsed {
+/* Eingeklappt (Vorgabe, solange die Klasse fehlt). Bildschirmtastatur: nur
+   die Hoehe faellt weg, die Breite bleibt, damit sie beim Aufklappen nicht
+   neu skaliert werden muss. Texteingabe: ganz ausgeblendet, damit das
+   Textfeld nicht von selbst den Fokus bekommt und die Geraetetastatur
+   aufspringt. */
+.client-view .keyboard-container:not(.guac-stable-kbd-open) {
     max-height: 0;
     overflow: hidden;
     border-top: none;
+}
+
+.client-view .text-input-container:not(.guac-stable-kbd-open) {
+    display: none;
 }
 
 .client-view .client-bottom #guac-stable-osk-toggle {

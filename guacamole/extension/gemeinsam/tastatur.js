@@ -1,12 +1,14 @@
 /*
- * Bildschirmtastatur standardmaessig an, aber eingeklappt
- * (Guacamole Stable Add-on).
+ * Tastatur standardmaessig an, aber eingeklappt (Guacamole Stable Add-on).
  *
- * 1. Einmal je Browser wird die Eingabemethode auf "Bildschirmtastatur"
- *    gestellt. Waehlt man danach im Menue (Strg+Alt+Shift) oder in den
- *    Einstellungen etwas anderes, bleibt diese Wahl erhalten.
- * 2. Die Tastatur startet eingeklappt; ein runder Knopf rechts unten
- *    klappt sie auf und zu.
+ * 1. Die Eingabemethode wird einmal je Browser auf die Vorgabe aus modus.js
+ *    gestellt ("text" = Tablet-/Handytastatur ueber Guacamoles Texteingabe,
+ *    "osk" = Guacamole-Bildschirmtastatur). Waehlt man danach im Menue
+ *    (Strg+Alt+Shift) oder in den Einstellungen etwas anderes, bleibt diese
+ *    Wahl erhalten - bis sich die Vorgabe des Add-ons aendert.
+ * 2. Die Tastatur startet eingeklappt; ein runder Knopf rechts unten klappt
+ *    sie auf und zu. Bei der Texteingabe oeffnet der Knopf zugleich die
+ *    Tastatur des Geraets.
  *
  * Dieses Skript laeuft vor dem Start von AngularJS, deshalb wirkt die
  * Aenderung in localStorage schon beim ersten Laden.
@@ -14,14 +16,16 @@
 (function () {
     'use strict';
 
+    var MODE = window.GUAC_STABLE_KBD_MODE === 'osk' ? 'osk' : 'text';
+
     var PREFS_KEY = 'GUAC_PREFERENCES';
     var MARKER_KEY = 'GUAC_STABLE_OSK_DEFAULT';
     var BUTTON_ID = 'guac-stable-osk-toggle';
-    var COLLAPSED_CLASS = 'guac-stable-osk-collapsed';
+    var OPEN_CLASS = 'guac-stable-kbd-open';
 
-    // --- 1. Vorgabe einmalig setzen ----------------------------------------
+    // --- 1. Vorgabe setzen (einmal je Browser und je Vorgabe) -------------
     try {
-        if (window.localStorage && !localStorage.getItem(MARKER_KEY)) {
+        if (window.localStorage && localStorage.getItem(MARKER_KEY) !== MODE) {
             var prefs = null;
             try {
                 prefs = JSON.parse(localStorage.getItem(PREFS_KEY));
@@ -31,9 +35,9 @@
             }
             if (!prefs || typeof prefs !== 'object')
                 prefs = {};
-            prefs.inputMethod = 'osk';
+            prefs.inputMethod = MODE;
             localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-            localStorage.setItem(MARKER_KEY, '1');
+            localStorage.setItem(MARKER_KEY, MODE);
         }
     }
     catch (ignore) {
@@ -41,7 +45,7 @@
     }
 
     // --- 2. Ein-/Ausklappen -----------------------------------------------
-    var collapsed = true;
+    var open = false;
 
     var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true">'
         + '<rect x="1.5" y="5" width="21" height="14" rx="2" fill="none" '
@@ -55,33 +59,71 @@
         + '<rect x="7" y="15" width="10" height="1.8"/>'
         + '</g></svg>';
 
+    // Sichtbare Eingabe: Texteingabe-Leiste oder Bildschirmtastatur
+    function findContainer() {
+        return document.querySelector('.client-view .text-input-container')
+            || document.querySelector('.client-view .keyboard-container');
+    }
+
+    function textTarget(container) {
+        return container.querySelector('textarea.target');
+    }
+
+    function onButton(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        var container = findContainer();
+        if (!container)
+            return;
+        var target = textTarget(container);
+
+        if (target) {
+            // Texteingabe: offen, aber Geraetetastatur zu (z. B. mit der
+            // Zurueck-Taste geschlossen) -> nur wieder oeffnen
+            if (open && document.activeElement !== target) {
+                target.focus();
+            }
+            else {
+                open = !open;
+                update();
+                // focus() muss direkt in der Beruehrung passieren, sonst
+                // oeffnen Android/iOS die Tastatur nicht
+                if (open)
+                    target.focus();
+                else
+                    target.blur();
+            }
+        }
+        else {
+            open = !open;
+            update();
+        }
+
+        e.currentTarget.blur();
+    }
+
     function createButton() {
         var button = document.createElement('button');
         button.id = BUTTON_ID;
         button.type = 'button';
         button.innerHTML = ICON;
 
-        // Kein Fokus auf dem Knopf, sonst landen Leertaste/Enter dort
+        // Kein Fokus auf dem Knopf: sonst landen Leertaste/Enter dort und
+        // das Textfeld verliert den Fokus (Geraetetastatur ginge zu)
         button.addEventListener('mousedown', function (e) {
             e.preventDefault();
         });
-
-        button.addEventListener('click', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            collapsed = !collapsed;
-            button.blur();
-            update();
-        });
+        button.addEventListener('click', onButton);
 
         return button;
     }
 
     function update() {
-        var container = document.querySelector('.client-view .keyboard-container');
+        var container = findContainer();
         var button = document.getElementById(BUTTON_ID);
 
-        // Keine Bildschirmtastatur sichtbar: Knopf entfernen
+        // Keine Tastatur gewaehlt: Knopf entfernen
         if (!container) {
             if (button && button.parentNode)
                 button.parentNode.removeChild(button);
@@ -94,14 +136,14 @@
         if (button.parentNode !== bottom)
             bottom.appendChild(button);
 
-        if (container.classList.contains(COLLAPSED_CLASS) !== collapsed)
-            container.classList.toggle(COLLAPSED_CLASS, collapsed);
+        if (container.classList.contains(OPEN_CLASS) !== open)
+            container.classList.toggle(OPEN_CLASS, open);
 
-        var label = collapsed ? 'Tastatur einblenden' : 'Tastatur ausblenden';
+        var label = open ? 'Tastatur ausblenden' : 'Tastatur einblenden';
         if (button.title !== label) {
             button.title = label;
             button.setAttribute('aria-label', label);
-            button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
     }
 
