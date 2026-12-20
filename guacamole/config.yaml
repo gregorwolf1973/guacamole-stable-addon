@@ -1,7 +1,7 @@
 name: Guacamole Stable
-version: "1.3.0"
+version: "1.4.0"
 slug: guacamole_stable
-description: Apache Guacamole 1.5.5 mit FreeRDP 2.11 - HTML5 Remote Desktop Gateway (RDP/VNC/SSH)
+description: Apache Guacamole 1.6.0 mit FreeRDP 2.11 - HTML5 Remote Desktop Gateway (RDP/VNC/SSH)
 url: https://github.com/gregorwolf1973/guacamole-stable-addon
 arch:
   - aarch64

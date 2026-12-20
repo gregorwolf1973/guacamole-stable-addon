@@ -1,0 +1,526 @@
+diff --git a/src/protocols/rdp/Makefile.am b/src/protocols/rdp/Makefile.am
+index dc9638e..23d5dfb 100644
+--- a/src/protocols/rdp/Makefile.am
++++ b/src/protocols/rdp/Makefile.am
+@@ -153,7 +153,8 @@ libguac_client_rdp_la_LIBADD = \
+ 
+ freerdp_LTLIBRARIES =            \
+     libguac-common-svc-client.la \
+-    libguacai-client.la
++    libguacai-client.la          \
++    libguacsnd-client.la
+ 
+ freerdpdir = @FREERDP_PLUGIN_DIR@
+ 
+@@ -202,6 +203,34 @@ libguacai_client_la_LIBADD = \
+     @COMMON_LTLIB@           \
+     @LIBGUAC_LTLIB@
+ 
++#
++# Audio output over AUDIO_PLAYBACK_DVC
++#
++
++libguacsnd_client_la_SOURCES =               \
++    channels/rdpsnd/rdpsnd-messages.c       \
++    plugins/guacsnd/guacsnd.c               \
++    plugins/ptr-string.c
++
++libguacsnd_client_la_CFLAGS =                              \
++    -Werror -Wall -Iinclude                                \
++    -Dguac_rdp_common_svc_write=guac_rdpsnd_dvc_write      \
++    -DGUAC_RDPSND_CLIENT_VERSION=8                         \
++    @COMMON_INCLUDE@                                       \
++    @COMMON_SSH_INCLUDE@                                   \
++    @LIBGUAC_INCLUDE@                                      \
++    @RDP_CFLAGS@
++
++libguacsnd_client_la_LDFLAGS =     \
++    -module -avoid-version -shared \
++    -Wl,-Bsymbolic                 \
++    @PTHREAD_LIBS@                 \
++    @RDP_LIBS@
++
++libguacsnd_client_la_LIBADD = \
++    @COMMON_LTLIB@            \
++    @LIBGUAC_LTLIB@
++
+ #
+ # Optional SFTP support
+ #
+diff --git a/src/protocols/rdp/channels/rdpsnd/rdpsnd-messages.c b/src/protocols/rdp/channels/rdpsnd/rdpsnd-messages.c
+index 7c57bc5..277607e 100644
+--- a/src/protocols/rdp/channels/rdpsnd/rdpsnd-messages.c
++++ b/src/protocols/rdp/channels/rdpsnd/rdpsnd-messages.c
+@@ -30,6 +30,15 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++/**
++ * RDPSND protocol version announced to the server. The AUDIO_PLAYBACK_DVC
++ * plugin (guacsnd) is built with version 8, which servers such as GNOME
++ * Remote Desktop require.
++ */
++#ifndef GUAC_RDPSND_CLIENT_VERSION
++#define GUAC_RDPSND_CLIENT_VERSION 6
++#endif
++
+ void guac_rdpsnd_formats_handler(guac_rdp_common_svc* svc,
+         wStream* input_stream, guac_rdpsnd_pdu_header* header) {
+ 
+@@ -89,7 +98,7 @@ void guac_rdpsnd_formats_handler(guac_rdp_common_svc* svc,
+ 
+     /* Version and padding */
+     Stream_Write_UINT8(output_stream,  0);
+-    Stream_Write_UINT16(output_stream, 6);
++    Stream_Write_UINT16(output_stream, GUAC_RDPSND_CLIENT_VERSION);
+     Stream_Write_UINT8(output_stream,  0);
+ 
+     /* Check each server format, respond if supported and audio is enabled */
+diff --git a/src/protocols/rdp/channels/rdpsnd/rdpsnd.c b/src/protocols/rdp/channels/rdpsnd/rdpsnd.c
+index bbbe6b5..a44ceb0 100644
+--- a/src/protocols/rdp/channels/rdpsnd/rdpsnd.c
++++ b/src/protocols/rdp/channels/rdpsnd/rdpsnd.c
+@@ -20,6 +20,8 @@
+ #include "channels/common-svc.h"
+ #include "channels/rdpsnd/rdpsnd.h"
+ #include "channels/rdpsnd/rdpsnd-messages.h"
++#include "plugins/channels.h"
++#include "plugins/ptr-string.h"
+ #include "rdp.h"
+ 
+ #include <freerdp/codec/audio.h>
+@@ -111,3 +113,14 @@ void guac_rdpsnd_load_plugin(rdpContext* context) {
+ 
+ }
+ 
++void guac_rdpsnd_dvc_load_plugin(rdpContext* context) {
++
++    guac_client* client = ((rdp_freerdp_context*) context)->client;
++    char client_ref[GUAC_RDP_PTR_STRING_LENGTH];
++
++    /* Add "AUDIO_PLAYBACK_DVC" channel (audio output over DVC) */
++    guac_rdp_ptr_to_string(client, client_ref);
++    guac_freerdp_dynamic_channel_collection_add(context->settings, "guacsnd",
++            client_ref, NULL);
++
++}
+diff --git a/src/protocols/rdp/channels/rdpsnd/rdpsnd.h b/src/protocols/rdp/channels/rdpsnd/rdpsnd.h
+index cd7fe23..a5f9256 100644
+--- a/src/protocols/rdp/channels/rdpsnd/rdpsnd.h
++++ b/src/protocols/rdp/channels/rdpsnd/rdpsnd.h
+@@ -118,6 +118,16 @@ typedef struct guac_rdpsnd {
+  */
+ void guac_rdpsnd_load_plugin(rdpContext* context);
+ 
++/**
++ * Registers the "guacsnd" plugin, which receives audio output over the
++ * dynamic virtual channel "AUDIO_PLAYBACK_DVC" (used by servers such as
++ * GNOME Remote Desktop instead of the static RDPSND channel).
++ *
++ * @param context
++ *     The rdpContext associated with the active RDP session.
++ */
++void guac_rdpsnd_dvc_load_plugin(rdpContext* context);
++
+ /**
+  * Handler which is invoked when the RDPSND channel is connected to the RDP
+  * server.
+diff --git a/src/protocols/rdp/plugins/guacsnd/guacsnd.c b/src/protocols/rdp/plugins/guacsnd/guacsnd.c
+new file mode 100644
+index 0000000..f8c0efa
+--- /dev/null
++++ b/src/protocols/rdp/plugins/guacsnd/guacsnd.c
+@@ -0,0 +1,378 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements.  See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership.  The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License.  You may obtain a copy of the License at
++ *
++ *   http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied.  See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++/*
++ * Audio output over the dynamic virtual channel "AUDIO_PLAYBACK_DVC"
++ * (MS-RDPEA 2.2.1 / 3.1.5). Some servers, such as GNOME Remote Desktop,
++ * send audio only over this channel, never over the static "rdpsnd" SVC.
++ *
++ * The PDUs are the same as on the SVC. This plugin reuses the RDPSND message
++ * handlers of guacd (compiled into this plugin with guac_rdp_common_svc_write
++ * renamed to guac_rdpsnd_dvc_write, see Makefile.am), announces protocol
++ * version 8 and additionally handles the Wave2 PDU, which servers send to
++ * clients of version 8 or later.
++ */
++
++#include "channels/common-svc.h"
++#include "channels/rdpsnd/rdpsnd.h"
++#include "channels/rdpsnd/rdpsnd-messages.h"
++#include "plugins/ptr-string.h"
++#include "rdp.h"
++
++#include <freerdp/codec/audio.h>
++#include <freerdp/dvc.h>
++#include <freerdp/settings.h>
++#include <guacamole/audio.h>
++#include <guacamole/client.h>
++#include <guacamole/mem.h>
++#include <winpr/stream.h>
++#include <winpr/wtsapi.h>
++#include <winpr/wtypes.h>
++
++#include <stdlib.h>
++
++/**
++ * Pseudo-SVC wrapping an open AUDIO_PLAYBACK_DVC channel. The RDPSND message
++ * handlers only use the client, data and write members of the SVC.
++ */
++typedef struct guac_rdpsnd_dvc {
++
++    /**
++     * The pseudo-SVC passed to the RDPSND message handlers. MUST be first.
++     */
++    guac_rdp_common_svc svc;
++
++    /**
++     * The open AUDIO_PLAYBACK_DVC channel.
++     */
++    IWTSVirtualChannel* channel;
++
++} guac_rdpsnd_dvc;
++
++/**
++ * Channel callback for one AUDIO_PLAYBACK_DVC connection.
++ */
++typedef struct guac_rdpsnd_dvc_channel_callback {
++
++    /**
++     * The FreeRDP channel callback. MUST be first.
++     */
++    IWTSVirtualChannelCallback parent;
++
++    /**
++     * State of the RDPSND conversation on this channel.
++     */
++    guac_rdpsnd_dvc* dvc;
++
++} guac_rdpsnd_dvc_channel_callback;
++
++/**
++ * Listener callback for new AUDIO_PLAYBACK_DVC connections.
++ */
++typedef struct guac_rdpsnd_dvc_listener_callback {
++
++    /**
++     * The FreeRDP listener callback. MUST be first.
++     */
++    IWTSListenerCallback parent;
++
++    /**
++     * The guac_client associated with the RDP connection.
++     */
++    guac_client* client;
++
++} guac_rdpsnd_dvc_listener_callback;
++
++/**
++ * The "guacsnd" DVC plugin.
++ */
++typedef struct guac_rdpsnd_dvc_plugin {
++
++    /**
++     * The FreeRDP plugin. MUST be first.
++     */
++    IWTSPlugin parent;
++
++    /**
++     * The listener callback, freed when the plugin is terminated.
++     */
++    guac_rdpsnd_dvc_listener_callback* listener_callback;
++
++    /**
++     * The guac_client associated with the RDP connection.
++     */
++    guac_client* client;
++
++} guac_rdpsnd_dvc_plugin;
++
++/**
++ * Replacement for guac_rdp_common_svc_write() within this plugin: sends the
++ * given PDU over the AUDIO_PLAYBACK_DVC channel and frees the stream (the DVC
++ * Write() copies the data, unlike pVirtualChannelWriteEx).
++ */
++void guac_rdpsnd_dvc_write(guac_rdp_common_svc* svc, wStream* output_stream) {
++
++    guac_rdpsnd_dvc* dvc = (guac_rdpsnd_dvc*) svc;
++
++    if (dvc->channel != NULL)
++        dvc->channel->Write(dvc->channel,
++                (UINT32) Stream_GetPosition(output_stream),
++                Stream_Buffer(output_stream), NULL);
++
++    Stream_Free(output_stream, TRUE);
++
++}
++
++/**
++ * Handles a Wave2 PDU (MS-RDPEA 2.2.3.10): the audio data follows a 12 byte
++ * body header directly, and the block is confirmed with a Wave Confirm PDU.
++ */
++static void guac_rdpsnd_dvc_wave2_handler(guac_rdp_common_svc* svc,
++        wStream* input_stream, guac_rdpsnd_pdu_header* header) {
++
++    guac_client* client = svc->client;
++    guac_rdpsnd* rdpsnd = (guac_rdpsnd*) svc->data;
++    guac_rdp_client* rdp_client = (guac_rdp_client*) client->data;
++    guac_audio_stream* audio = rdp_client->audio;
++
++    UINT16 timestamp;
++    UINT16 format;
++    BYTE block_number;
++
++    if (header->body_size < 12
++            || Stream_GetRemainingLength(input_stream) < header->body_size) {
++        guac_client_log(client, GUAC_LOG_WARNING, "Audio Wave2 PDU does not "
++                "contain the expected number of bytes. Sound may not work "
++                "as expected.");
++        return;
++    }
++
++    Stream_Read_UINT16(input_stream, timestamp);
++    Stream_Read_UINT16(input_stream, format);
++    Stream_Read_UINT8(input_stream, block_number);
++    Stream_Seek(input_stream, 3);   /* bPad */
++    Stream_Seek_UINT32(input_stream); /* dwAudioTimeStamp */
++
++    if (audio != NULL) {
++
++        if (format < rdpsnd->format_count) {
++            guac_audio_stream_reset(audio, NULL,
++                    rdpsnd->formats[format].rate,
++                    rdpsnd->formats[format].channels,
++                    rdpsnd->formats[format].bps);
++
++            guac_audio_stream_write_pcm(audio, Stream_Pointer(input_stream),
++                    header->body_size - 12);
++            guac_audio_stream_flush(audio);
++        }
++
++        else
++            guac_client_log(client, GUAC_LOG_WARNING, "RDP server attempted "
++                    "to specify an invalid audio format. Sound may not work "
++                    "as expected.");
++
++    }
++
++    /* Wave Confirm PDU */
++    wStream* output_stream = Stream_New(NULL, 8);
++    Stream_Write_UINT8(output_stream, SNDC_WAVECONFIRM);
++    Stream_Write_UINT8(output_stream, 0);
++    Stream_Write_UINT16(output_stream, 4);
++    Stream_Write_UINT16(output_stream, timestamp);
++    Stream_Write_UINT8(output_stream, block_number);
++    Stream_Write_UINT8(output_stream, 0);
++    guac_rdpsnd_dvc_write(svc, output_stream);
++
++}
++
++/**
++ * Dispatches one PDU received on AUDIO_PLAYBACK_DVC to the RDPSND handlers.
++ */
++static void guac_rdpsnd_dvc_receive(guac_rdp_common_svc* svc,
++        wStream* input_stream) {
++
++    guac_rdpsnd* rdpsnd = (guac_rdpsnd*) svc->data;
++    guac_rdpsnd_pdu_header header;
++
++    if (Stream_GetRemainingLength(input_stream) < 4) {
++        guac_client_log(svc->client, GUAC_LOG_WARNING, "Audio Stream does not "
++                "contain the expected number of bytes. Audio redirection may "
++                "not work as expected.");
++        return;
++    }
++
++    Stream_Read_UINT8(input_stream, header.message_type);
++    Stream_Seek_UINT8(input_stream);
++    Stream_Read_UINT16(input_stream, header.body_size);
++
++    /* Legacy Wave PDU following a WaveInfo PDU */
++    if (rdpsnd->next_pdu_is_wave) {
++        guac_rdpsnd_wave_handler(svc, input_stream, &header);
++        return;
++    }
++
++    switch (header.message_type) {
++
++        case SNDC_FORMATS:
++            guac_rdpsnd_formats_handler(svc, input_stream, &header);
++            break;
++
++        case SNDC_TRAINING:
++            guac_rdpsnd_training_handler(svc, input_stream, &header);
++            break;
++
++        case SNDC_WAVE:
++            guac_rdpsnd_wave_info_handler(svc, input_stream, &header);
++            break;
++
++        case SNDC_WAVE2:
++            guac_rdpsnd_dvc_wave2_handler(svc, input_stream, &header);
++            break;
++
++        case SNDC_CLOSE:
++            guac_rdpsnd_close_handler(svc, input_stream, &header);
++            break;
++
++        default:
++            guac_client_log(svc->client, GUAC_LOG_DEBUG,
++                    "Unknown AUDIO_PLAYBACK_DVC message type: 0x%x",
++                    header.message_type);
++
++    }
++
++}
++
++static UINT guac_rdpsnd_dvc_data(IWTSVirtualChannelCallback* channel_callback,
++        wStream* stream) {
++
++    guac_rdpsnd_dvc_channel_callback* callback =
++        (guac_rdpsnd_dvc_channel_callback*) channel_callback;
++
++    guac_rdpsnd_dvc_receive(&(callback->dvc->svc), stream);
++    return CHANNEL_RC_OK;
++
++}
++
++static UINT guac_rdpsnd_dvc_close(IWTSVirtualChannelCallback* channel_callback) {
++
++    guac_rdpsnd_dvc_channel_callback* callback =
++        (guac_rdpsnd_dvc_channel_callback*) channel_callback;
++    guac_rdpsnd_dvc* dvc = callback->dvc;
++
++    guac_client_log(dvc->svc.client, GUAC_LOG_DEBUG,
++            "AUDIO_PLAYBACK_DVC channel connection closed");
++
++    guac_mem_free(dvc->svc.data);
++    guac_mem_free(dvc);
++    guac_mem_free(callback);
++    return CHANNEL_RC_OK;
++
++}
++
++static UINT guac_rdpsnd_dvc_new_connection(
++        IWTSListenerCallback* listener_callback, IWTSVirtualChannel* channel,
++        BYTE* data, int* accept,
++        IWTSVirtualChannelCallback** channel_callback) {
++
++    guac_rdpsnd_dvc_listener_callback* listener =
++        (guac_rdpsnd_dvc_listener_callback*) listener_callback;
++
++    guac_client_log(listener->client, GUAC_LOG_INFO,
++            "Audio output over AUDIO_PLAYBACK_DVC connected");
++
++    guac_rdpsnd_dvc* dvc = guac_mem_zalloc(sizeof(guac_rdpsnd_dvc));
++    dvc->svc.client = listener->client;
++    dvc->svc.name = "AUDIO_PLAYBACK_DVC";
++    dvc->svc.data = guac_mem_zalloc(sizeof(guac_rdpsnd));
++    dvc->channel = channel;
++
++    guac_rdpsnd_dvc_channel_callback* callback =
++        guac_mem_zalloc(sizeof(guac_rdpsnd_dvc_channel_callback));
++    callback->dvc = dvc;
++    callback->parent.OnDataReceived = guac_rdpsnd_dvc_data;
++    callback->parent.OnClose = guac_rdpsnd_dvc_close;
++
++    *channel_callback = (IWTSVirtualChannelCallback*) callback;
++    return CHANNEL_RC_OK;
++
++}
++
++static UINT guac_rdpsnd_dvc_initialize(IWTSPlugin* plugin,
++        IWTSVirtualChannelManager* manager) {
++
++    guac_rdpsnd_dvc_plugin* snd_plugin = (guac_rdpsnd_dvc_plugin*) plugin;
++
++    guac_rdpsnd_dvc_listener_callback* listener =
++        guac_mem_zalloc(sizeof(guac_rdpsnd_dvc_listener_callback));
++    snd_plugin->listener_callback = listener;
++
++    listener->client = snd_plugin->client;
++    listener->parent.OnNewChannelConnection = guac_rdpsnd_dvc_new_connection;
++
++    manager->CreateListener(manager, "AUDIO_PLAYBACK_DVC", 0,
++            (IWTSListenerCallback*) listener, NULL);
++
++    return CHANNEL_RC_OK;
++
++}
++
++static UINT guac_rdpsnd_dvc_terminated(IWTSPlugin* plugin) {
++
++    guac_rdpsnd_dvc_plugin* snd_plugin = (guac_rdpsnd_dvc_plugin*) plugin;
++    guac_client* client = snd_plugin->client;
++
++    guac_mem_free(snd_plugin->listener_callback);
++    guac_mem_free(snd_plugin);
++
++    guac_client_log(client, GUAC_LOG_DEBUG,
++            "AUDIO_PLAYBACK_DVC plugin unloaded.");
++    return CHANNEL_RC_OK;
++
++}
++
++UINT DVCPluginEntry(IDRDYNVC_ENTRY_POINTS* pEntryPoints) {
++
++#ifdef PLUGIN_DATA_CONST
++    const ADDIN_ARGV* args = pEntryPoints->GetPluginData(pEntryPoints);
++#else
++    ADDIN_ARGV* args = pEntryPoints->GetPluginData(pEntryPoints);
++#endif
++
++    guac_client* client = (guac_client*) guac_rdp_string_to_ptr(args->argv[1]);
++
++    guac_rdpsnd_dvc_plugin* snd_plugin = (guac_rdpsnd_dvc_plugin*)
++        pEntryPoints->GetPlugin(pEntryPoints, "guacsnd");
++
++    if (snd_plugin == NULL) {
++
++        snd_plugin = guac_mem_zalloc(sizeof(guac_rdpsnd_dvc_plugin));
++        snd_plugin->parent.Initialize = guac_rdpsnd_dvc_initialize;
++        snd_plugin->parent.Terminated = guac_rdpsnd_dvc_terminated;
++        snd_plugin->client = client;
++
++        pEntryPoints->RegisterPlugin(pEntryPoints, "guacsnd",
++                (IWTSPlugin*) snd_plugin);
++
++        guac_client_log(client, GUAC_LOG_DEBUG,
++                "AUDIO_PLAYBACK_DVC plugin loaded.");
++    }
++
++    return CHANNEL_RC_OK;
++
++}
+diff --git a/src/protocols/rdp/rdp.c b/src/protocols/rdp/rdp.c
+index aad1763..369dc4e 100644
+--- a/src/protocols/rdp/rdp.c
++++ b/src/protocols/rdp/rdp.c
+@@ -131,6 +131,10 @@ static BOOL rdp_freerdp_load_channels(freerdp* instance) {
+         guac_rdpsnd_load_plugin(context);
+     }
+ 
++    /* Audio output over AUDIO_PLAYBACK_DVC (e.g. GNOME Remote Desktop) */
++    if (settings->audio_enabled)
++        guac_rdpsnd_dvc_load_plugin(context);
++
+     /* Load "rdpgfx" plugin for Graphics Pipeline Extension */
+     if (settings->enable_gfx)
+         guac_rdp_rdpgfx_load_plugin(context);

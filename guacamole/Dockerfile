@@ -1,5 +1,5 @@
 ARG FREERDP_VERSION=2.11.7
-ARG GUACAMOLE_VERSION=1.5.5
+ARG GUACAMOLE_VERSION=1.6.0
 
 # =============================================================================
 # Stage 1: Build FreeRDP 2.11 from source
@@ -89,7 +89,7 @@ RUN cmake -GNinja \
     && ninja install
 
 # =============================================================================
-# Stage 2: Build guacamole-server (guacd) 1.5.5 from source against FreeRDP 2.11
+# Stage 2: Build guacamole-server (guacd) ${GUACAMOLE_VERSION} from source against FreeRDP 2.11
 # =============================================================================
 FROM ubuntu:22.04 AS guacd-builder
 
@@ -140,6 +140,12 @@ RUN curl -fsSL "https://archive.apache.org/dist/guacamole/${GUACAMOLE_VERSION}/s
     && mv "guacamole-server-${GUACAMOLE_VERSION}" guacd
 
 WORKDIR /build/guacd
+
+# Own patch: audio output over the dynamic channel AUDIO_PLAYBACK_DVC
+# (GNOME Remote Desktop sends sound only there). Adds the "guacsnd" plugin.
+COPY patches /build/patches
+RUN patch -p1 < /build/patches/guacd-audio-playback-dvc.patch \
+    && autoreconf -fi
 
 # Important: install guac-common-svc and other FreeRDP plugins INTO the
 # FreeRDP plugin directory so FreeRDP can load them at runtime.
@@ -263,7 +269,7 @@ RUN curl -fsSL "https://archive.apache.org/dist/tomcat/tomcat-9/v${TOMCAT_VERSIO
     && useradd -r -d ${CATALINA_HOME} -s /bin/false tomcat \
     && chown -R tomcat:tomcat ${CATALINA_HOME}
 
-# Download Guacamole webapp 1.5.5 WAR
+# Download Guacamole webapp WAR
 RUN curl -fsSL "https://archive.apache.org/dist/guacamole/${GUACAMOLE_VERSION}/binary/guacamole-${GUACAMOLE_VERSION}.war" \
         -o ${CATALINA_HOME}/webapps/ROOT.war \
     && chown tomcat:tomcat ${CATALINA_HOME}/webapps/ROOT.war

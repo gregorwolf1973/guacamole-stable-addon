@@ -111,3 +111,23 @@
   Alt, Esc, Tab). Mit `guacamole` gibt es wieder die Bildschirmtastatur.
 - Browser, die mit 1.2.0 auf die Bildschirmtastatur gestellt wurden, wechseln
   einmalig auf die neue Vorgabe.
+
+## 1.4.0 - 2026-12-20
+
+### Changed
+- Apache Guacamole 1.6.0 (Web-Client, guacd, JDBC-, TOTP- und Header-Erweiterung).
+  FreeRDP bleibt bei 2.11.7.
+- guacd nutzt jetzt den RDP-Grafikweg GFX (abschaltbar je Verbindung mit
+  „Disable graphics pipeline“).
+
+### Fixed
+- Ton von GNOME Remote Desktop (Linux-PC) kommt jetzt an. GNOME schickt Ton
+  nur bei GFX und nur über den dynamischen Kanal `AUDIO_PLAYBACK_DVC`
+  (Protokollversion 8, Wave2-Pakete). Guacamole kann das bisher nicht, daher
+  ein eigener guacd-Patch (`patches/guacd-audio-playback-dvc.patch`, neues
+  FreeRDP-Plugin `guacsnd`). Der bisherige Tonweg für Windows bleibt.
+
+### Upgrade
+- Bestehende Datenbanken werden beim ersten Start automatisch auf das Schema
+  1.6.0 gehoben (neues Recht `AUDIT`). Vorher legt das Add-on eine Sicherung
+  `/data/guacamole_db-vor-1.6.0-<Datum>.sql` an.

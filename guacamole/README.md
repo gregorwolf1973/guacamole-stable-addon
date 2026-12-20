@@ -2,14 +2,15 @@
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/gregorwolf1973) [![Donate using Liberapay](https://liberapay.com/assets/widgets/donate.svg)](https://liberapay.com/Gregor_Wolf/donate)
 
-Apache Guacamole 1.5.5 als Home Assistant Add-on mit selbst kompilierter **FreeRDP 2.11** – behebt RDP-Verbindungsprobleme zu xrdp-Servern.
+Apache Guacamole 1.6.0 als Home Assistant Add-on mit selbst kompilierter **FreeRDP 2.11** – behebt RDP-Verbindungsprobleme zu xrdp-Servern.
 
-Dieses Addon kompiliert FreeRDP **2.11.7** und guacamole-server **1.5.5** komplett aus dem Source-Code.
+Dieses Addon kompiliert FreeRDP **2.11.7** und guacamole-server **1.6.0** komplett aus dem Source-Code.
 
 ## Features
 
-- Apache Guacamole 1.5.5 Web-Client (HTML5)
-- guacd 1.5.5, gegen FreeRDP 2.11 gelinkt
+- Apache Guacamole 1.6.0 Web-Client (HTML5)
+- guacd 1.6.0, gegen FreeRDP 2.11 gelinkt
+- RDP-Grafikweg GFX (standardmäßig an) und eigener guacd-Patch für Ton über `AUDIO_PLAYBACK_DVC` – damit kommt auch der Ton von GNOME Remote Desktop an
 - Tomcat 9 + PostgreSQL 14 embedded
 - Optional: Zwei-Faktor-Authentifizierung (TOTP)
 - Home Assistant Ingress: Zugriff direkt aus der HA Sidebar

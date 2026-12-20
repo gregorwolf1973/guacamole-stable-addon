@@ -21,7 +21,7 @@ else
 fi
 
 echo "============================================================"
-echo "  Guacamole Stable - Apache Guacamole 1.5.5 + FreeRDP 2.11"
+echo "  Guacamole Stable - Apache Guacamole 1.6.0 + FreeRDP 2.11"
 echo "============================================================"
 echo "  Log level: ${LOG_LEVEL}"
 echo "  TOTP (2FA): ${TOTP_ENABLED}"
@@ -110,10 +110,32 @@ EOSQL
 fi
 
 # -----------------------------------------------------------------------------
+# 3b. Schema upgrade for databases created by Guacamole 1.5.x
+#     1.6.0 only adds the AUDIT system permission. Back up once, then apply
+#     idempotently (IF NOT EXISTS) on every start.
+# -----------------------------------------------------------------------------
+if [ "${NEEDS_DB_SETUP}" != "1" ]; then
+    HAS_AUDIT=$(sudo -u postgres psql -h /tmp -d guacamole_db -tAc \
+        "SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+         WHERE t.typname = 'guacamole_system_permission_type' AND e.enumlabel = 'AUDIT';" 2>/dev/null || true)
+    if [ "${HAS_AUDIT}" != "1" ]; then
+        BACKUP_FILE="/data/guacamole_db-vor-1.6.0-$(date +%Y%m%d-%H%M%S).sql"
+        echo "[upgrade] Backing up database to ${BACKUP_FILE}..."
+        # shellcheck disable=SC2024  # root writes the file on purpose
+        sudo -u postgres pg_dump -h /tmp guacamole_db > "${BACKUP_FILE}"
+        chmod 600 "${BACKUP_FILE}"
+        echo "[upgrade] Upgrading database schema to Guacamole 1.6.0..."
+        sudo -u postgres psql -h /tmp -d guacamole_db -v ON_ERROR_STOP=1 -c \
+            "ALTER TYPE guacamole_system_permission_type ADD VALUE IF NOT EXISTS 'AUDIT' BEFORE 'ADMINISTER';"
+        echo "[upgrade] Schema upgrade complete."
+    fi
+fi
+
+# -----------------------------------------------------------------------------
 # 4. Manage TOTP extension based on config
 # -----------------------------------------------------------------------------
-TOTP_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-auth-totp-1.5.5.jar"
-TOTP_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-auth-totp-1.5.5.jar"
+TOTP_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-auth-totp-1.6.0.jar"
+TOTP_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-auth-totp-1.6.0.jar"
 
 if [ "${TOTP_ENABLED}" = "true" ]; then
     if [ ! -f "${TOTP_JAR_ACTIVE}" ] && [ -f "${TOTP_JAR_BUNDLED}" ]; then
@@ -137,8 +159,8 @@ fi
 # -----------------------------------------------------------------------------
 # 4b. Header auth extension (auto login for ingress only)
 # -----------------------------------------------------------------------------
-HEADER_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-auth-header-1.5.5.jar"
-HEADER_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-auth-header-1.5.5.jar"
+HEADER_JAR_BUNDLED="/opt/guacamole-bundled/guacamole-auth-header-1.6.0.jar"
+HEADER_JAR_ACTIVE="/etc/guacamole/extensions/guacamole-auth-header-1.6.0.jar"
 INGRESS_HEADER="X-Guac-Ingress-User"
 
 if [ "${INGRESS_AUTO}" = "true" ]; then
@@ -215,7 +237,7 @@ fi
 # -----------------------------------------------------------------------------
 # 6. Start guacd in background
 # -----------------------------------------------------------------------------
-echo "[guacd] Starting guacd 1.5.5 with FreeRDP 2.11..."
+echo "[guacd] Starting guacd 1.6.0 with FreeRDP 2.11..."
 LD_LIBRARY_PATH=/opt/freerdp/lib:/opt/guacamole/lib \
     /opt/guacamole/sbin/guacd -b 127.0.0.1 -L "${LOG_LEVEL}" -f &
 GUACD_PID=$!
