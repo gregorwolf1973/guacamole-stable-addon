@@ -131,3 +131,14 @@
 - Bestehende Datenbanken werden beim ersten Start automatisch auf das Schema
   1.6.0 gehoben (neues Recht `AUDIT`). Vorher legt das Add-on eine Sicherung
   `/data/guacamole_db-vor-1.6.0-<Datum>.sql` an.
+
+## 1.4.1 - 2026-12-26
+
+### Fixed
+- Abbrüche auf Tablet und Handy beim Tippen: Guacamole ruft bei jeder
+  Größenänderung (Gerätetastatur auf/zu, Enter) erneut „verbinden“ auf.
+  Manchmal lief dadurch ein zweiter Aufbau auf derselben Verbindung, beide
+  verstummten, und nach 15 Sekunden trennte der Server mit „User is not
+  responding“. Eine kleine, immer aktive Erweiterung
+  (`guacamole-stable-verbindung.jar`) lässt jede Verbindung nur noch einmal
+  aufbauen. „Neu verbinden“ und Neuladen gehen wie bisher.

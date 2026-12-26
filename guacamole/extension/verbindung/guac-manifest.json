@@ -1,0 +1,6 @@
+{
+    "guacamoleVersion" : "1.6.0",
+    "name"             : "Verbindung nur einmal aufbauen",
+    "namespace"        : "guac-stable-verbindung",
+    "js"               : [ "verbinden.js" ]
+}

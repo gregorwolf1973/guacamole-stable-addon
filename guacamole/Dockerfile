@@ -175,6 +175,9 @@ RUN for m in tablet guacamole; do \
         || exit 1; \
     done
 
+# Guard against connecting the same client twice (always active)
+RUN cd extension/verbindung && zip -X -r /build/guacamole-stable-verbindung.jar .
+
 # =============================================================================
 # Stage 4: Final runtime image
 # =============================================================================
@@ -311,6 +314,9 @@ RUN curl -fsSL "https://archive.apache.org/dist/guacamole/${GUACAMOLE_VERSION}/b
 # Keyboard extension (tablet keyboard or Guacamole on-screen keyboard) -
 # bundled, activated when bildschirmtastatur_eingeklappt=true
 COPY --from=ext-builder /build/guacamole-stable-tastatur-*.jar /opt/guacamole-bundled/
+
+# Connection guard, always active (see extension/verbindung)
+COPY --from=ext-builder /build/guacamole-stable-verbindung.jar /opt/guacamole-bundled/
 
 # Tomcat only listens on localhost:8081; nginx (8080 direct, 8099 ingress) fronts it
 RUN grep -q '<Connector port="8080"' ${CATALINA_HOME}/conf/server.xml \

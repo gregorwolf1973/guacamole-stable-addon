@@ -194,6 +194,11 @@ else
 fi
 
 # -----------------------------------------------------------------------------
+# 4d. Connection guard (never connect the same client twice), always active
+# -----------------------------------------------------------------------------
+cp /opt/guacamole-bundled/guacamole-stable-verbindung.jar /etc/guacamole/extensions/
+
+# -----------------------------------------------------------------------------
 # 5. Generate guacamole.properties
 # -----------------------------------------------------------------------------
 echo "[config] Writing guacamole.properties..."
